@@ -1,0 +1,286 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/dist/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "icloud-mcp",
+  "display_name": "iCloud Mail, Agenda en Contacten",
+  "version": "0.1.0",
+  "description": "Werk met je iCloud-mail, -agenda en -contacten: lezen, zoeken, plannen en (als je dat toestaat) wijzigen en mailen.",
+  "long_description": "Deze extensie koppelt Claude rechtstreeks aan iCloud via de open standaarden: IMAP en SMTP voor Mail, CalDAV voor Agenda en CardDAV voor Contacten. Er is geen extra app of Apple-hulpprogramma nodig.\n\n**Rechten bepaal je zelf.** Standaard staat alleen Agenda aan, op alleen lezen. Per dienst zet je Agenda, Contacten en Mail aan. Met *Schrijven toestaan* mag Claude aanmaken en wijzigen (en mail naar de prullenbak verplaatsen). Met *Onomkeerbare acties toestaan* komt definitief verwijderen erbij. *Mail verzenden* is een aparte schakelaar en werkt alleen naar adressen op je lijst met toegestane ontvangers. Staat een schakelaar uit, dan zijn de bijbehorende tools niet eens zichtbaar voor Claude.\n\n**Je hebt een app-specifiek wachtwoord nodig.** Maak dat aan op account.apple.com > Inloggen en beveiliging > App-specifieke wachtwoorden. Gebruik nooit je gewone Apple-wachtwoord.\n\nHerinneringen, Notities, iCloud Drive en Foto's zijn niet beschikbaar: Apple biedt daarvoor geen open koppeling.",
+  "author": {
+    "name": "mbgroen",
+    "url": "https://github.com/mbgroen"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mbgroen/iCloud-mcp"
+  },
+  "homepage": "https://github.com/mbgroen/iCloud-mcp",
+  "documentation": "https://github.com/mbgroen/iCloud-mcp#readme",
+  "support": "https://github.com/mbgroen/iCloud-mcp/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": [
+    "icloud",
+    "mail",
+    "agenda",
+    "contacten",
+    "caldav",
+    "carddav",
+    "imap"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "ICLOUD_APPLE_ID": "${user_config.apple_id}",
+        "ICLOUD_APP_PASSWORD": "${user_config.app_password}",
+        "ICLOUD_MAIL_ADDRESS": "${user_config.mail_address}",
+        "ICLOUD_TIMEZONE": "${user_config.timezone}",
+        "ICLOUD_ENABLE_CALENDAR": "${user_config.enable_calendar}",
+        "ICLOUD_ENABLE_CONTACTS": "${user_config.enable_contacts}",
+        "ICLOUD_ENABLE_MAIL": "${user_config.enable_mail}",
+        "ICLOUD_ALLOW_WRITE": "${user_config.allow_write}",
+        "ICLOUD_ALLOW_DESTRUCTIVE": "${user_config.allow_destructive}",
+        "ICLOUD_ALLOW_MAIL_SEND": "${user_config.allow_mail_send}",
+        "ICLOUD_MAIL_ALLOWED_RECIPIENTS": "${user_config.mail_allowed_recipients}",
+        "ICLOUD_DOWNLOAD_DIR": "${user_config.download_dir}",
+        "ICLOUD_ATTACHMENT_SOURCE_DIR": "${user_config.attachment_source_dir}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "verbinding_testen",
+      "description": "Toont welke diensten en rechten aan staan, en test met test=true de verbinding met iCloud per dienst (alleen lezen)."
+    },
+    {
+      "name": "agenda_lijst",
+      "description": "Toont de agenda's in iCloud met hun naam en id."
+    },
+    {
+      "name": "afspraken_zoeken",
+      "description": "Zoekt afspraken in een periode, in alle agenda's of in één agenda."
+    },
+    {
+      "name": "afspraak_ophalen",
+      "description": "Haalt één afspraak op met alle details."
+    },
+    {
+      "name": "vrije_tijd_zoeken",
+      "description": "Zoekt vrije blokken van een bepaalde lengte binnen werktijden, op basis van alle (of gekozen) agenda's."
+    },
+    {
+      "name": "afspraak_aanmaken",
+      "description": "Maakt een afspraak in een iCloud-agenda."
+    },
+    {
+      "name": "afspraak_bijwerken",
+      "description": "Wijzigt een afspraak."
+    },
+    {
+      "name": "afspraak_verwijderen",
+      "description": "Verwijdert een afspraak definitief."
+    },
+    {
+      "name": "contacten_zoeken",
+      "description": "Zoekt contacten op naam, organisatie, e-mailadres of telefoonnummer (cijfers worden los vergeleken)."
+    },
+    {
+      "name": "contact_ophalen",
+      "description": "Haalt alle gegevens van één contact op."
+    },
+    {
+      "name": "contact_aanmaken",
+      "description": "Maakt een nieuw contact."
+    },
+    {
+      "name": "contact_bijwerken",
+      "description": "Wijzigt een contact."
+    },
+    {
+      "name": "contact_verwijderen",
+      "description": "Verwijdert een contact definitief van al je apparaten."
+    },
+    {
+      "name": "contactgroepen_lijst",
+      "description": "Toont de contactgroepen met hun leden."
+    },
+    {
+      "name": "contactgroep_aanmaken",
+      "description": "Maakt een contactgroep, eventueel meteen met leden."
+    },
+    {
+      "name": "contactgroep_bijwerken",
+      "description": "Hernoemt een groep en/of voegt leden toe of haalt ze eruit."
+    },
+    {
+      "name": "contactgroep_verwijderen",
+      "description": "Verwijdert een contactgroep definitief."
+    },
+    {
+      "name": "mail_mappen",
+      "description": "Toont de mailmappen (Postvak IN, Verzonden, Prullenbak, eigen mappen) met aantallen."
+    },
+    {
+      "name": "mail_zoeken",
+      "description": "Zoekt berichten in één map, nieuwste eerst."
+    },
+    {
+      "name": "mail_lezen",
+      "description": "Leest één bericht: afzender, ontvangers, onderwerp, tekst en de lijst met bijlagen."
+    },
+    {
+      "name": "mail_bijlage_opslaan",
+      "description": "Slaat een bijlage op in de downloadmap op deze Mac en geeft het pad terug."
+    },
+    {
+      "name": "mail_markeren",
+      "description": "Markeert berichten als gelezen/ongelezen en/of zet of verwijdert de vlag."
+    },
+    {
+      "name": "mail_verplaatsen",
+      "description": "Verplaatst berichten naar een andere map."
+    },
+    {
+      "name": "mail_naar_prullenbak",
+      "description": "Verplaatst berichten naar de prullenbak."
+    },
+    {
+      "name": "mail_definitief_verwijderen",
+      "description": "Verwijdert berichten definitief, zonder prullenbak."
+    },
+    {
+      "name": "mail_map_aanmaken",
+      "description": "Maakt een nieuwe mailmap."
+    },
+    {
+      "name": "mail_map_hernoemen",
+      "description": "Geeft een eigen mailmap een nieuwe naam."
+    },
+    {
+      "name": "mail_map_verwijderen",
+      "description": "Verwijdert een eigen mailmap met alle berichten erin, definitief."
+    },
+    {
+      "name": "mail_concept_maken",
+      "description": "Slaat een bericht op als concept in de map Concepten, met bijlagen als je wilt."
+    },
+    {
+      "name": "mail_verzenden",
+      "description": "Verstuurt een e-mail vanaf je iCloud-adres, met bijlagen als je wilt."
+    },
+    {
+      "name": "mail_beantwoorden",
+      "description": "Beantwoordt een bericht, met het origineel geciteerd."
+    },
+    {
+      "name": "mail_doorsturen",
+      "description": "Stuurt een bericht door, standaard met de originele bijlagen."
+    }
+  ],
+  "user_config": {
+    "apple_id": {
+      "type": "string",
+      "title": "Apple ID",
+      "description": "Het e-mailadres waarmee je inlogt bij Apple.",
+      "required": true
+    },
+    "app_password": {
+      "type": "string",
+      "title": "App-specifiek wachtwoord",
+      "description": "Maak aan op account.apple.com > Inloggen en beveiliging > App-specifieke wachtwoorden. Niet je gewone wachtwoord.",
+      "required": true,
+      "sensitive": true
+    },
+    "mail_address": {
+      "type": "string",
+      "title": "Mailadres",
+      "description": "Alleen invullen als je iCloud-mailadres afwijkt van je Apple ID (bijvoorbeeld naam@icloud.com).",
+      "required": false
+    },
+    "timezone": {
+      "type": "string",
+      "title": "Tijdzone",
+      "description": "Voor tijden zonder tijdzone. Standaard Europe/Amsterdam.",
+      "required": false,
+      "default": "Europe/Amsterdam"
+    },
+    "enable_calendar": {
+      "type": "boolean",
+      "title": "Agenda inschakelen",
+      "description": "Agenda's en afspraken lezen.",
+      "required": false,
+      "default": true
+    },
+    "enable_contacts": {
+      "type": "boolean",
+      "title": "Contacten inschakelen",
+      "description": "Contacten en groepen lezen.",
+      "required": false,
+      "default": false
+    },
+    "enable_mail": {
+      "type": "boolean",
+      "title": "Mail inschakelen",
+      "description": "Mail en mappen lezen en bijlagen opslaan.",
+      "required": false,
+      "default": false
+    },
+    "allow_write": {
+      "type": "boolean",
+      "title": "Schrijven toestaan",
+      "description": "Aanmaken en wijzigen in de ingeschakelde diensten: afspraken, contacten, concepten, mail markeren en verplaatsen, en naar de prullenbak. Uit = alleen lezen.",
+      "required": false,
+      "default": false
+    },
+    "allow_destructive": {
+      "type": "boolean",
+      "title": "Onomkeerbare acties toestaan",
+      "description": "Ook definitief verwijderen: afspraken, contacten, groepen, mailmappen en mail zonder prullenbak. Werkt alleen met 'Schrijven toestaan' aan.",
+      "required": false,
+      "default": false
+    },
+    "allow_mail_send": {
+      "type": "boolean",
+      "title": "Mail verzenden",
+      "description": "Claude mag mail versturen, beantwoorden en doorsturen. Werkt alleen met Mail aan én een lijst met toegestane ontvangers.",
+      "required": false,
+      "default": false
+    },
+    "mail_allowed_recipients": {
+      "type": "string",
+      "title": "Toegestane ontvangers",
+      "description": "Kommagescheiden: exacte adressen (jan@voorbeeld.nl) of hele domeinen (@voorbeeld.nl). Verplicht om te kunnen verzenden. * = iedereen (afgeraden).",
+      "required": false
+    },
+    "download_dir": {
+      "type": "directory",
+      "title": "Downloadmap",
+      "description": "Hier slaat Claude bijlagen uit mail op.",
+      "required": false,
+      "default": "${HOME}/Downloads"
+    },
+    "attachment_source_dir": {
+      "type": "directory",
+      "title": "Map voor bijlagen",
+      "description": "Bijlagen die Claude verstuurt moeten uit deze map komen. Verborgen mappen en ~/Library zijn altijd uitgesloten.",
+      "required": false,
+      "default": "${HOME}"
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}

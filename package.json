@@ -1,0 +1,57 @@
+{
+  "name": "icloud-mcp",
+  "version": "0.1.0",
+  "description": "MCP-server voor iCloud Mail, Agenda en Contacten (IMAP/SMTP, CalDAV, CardDAV)",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && tsc --noEmit",
+    "test": "vitest run",
+    "icon": "node scripts/make-icon.mjs",
+    "bundle": "npm run build && node scripts/build-mcpb.mjs",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ical.js": "^2.2.1",
+    "imapflow": "^2.15.0",
+    "mailparser": "^3.15.5",
+    "nodemailer": "^10.6.7",
+    "timezones-ical-library": "^3.2.0",
+    "tsdav": "^2.5.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "@eslint/js": "^10.0.1",
+    "@types/mailparser": "^3.9.0",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^4.1.12"
+  },
+  "author": {
+    "name": "mbgroen"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mbgroen/iCloud-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "icloud",
+    "caldav",
+    "carddav",
+    "imap",
+    "claude"
+  ]
+}
