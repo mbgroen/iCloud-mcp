@@ -31,8 +31,9 @@ Twee-factor-authenticatie moet aan staan; anders biedt Apple deze optie niet.
 
 ### 2a. Claude Desktop
 
-1. Dubbelklik op `dist/icloud-mcp-0.1.0.mcpb` (of sleep het naar
-   Claude Desktop > Instellingen > Extensies).
+1. Download `icloud-mcp-<versie>.mcpb` bij de nieuwste
+   [release](https://github.com/mbgroen/iCloud-mcp/releases/latest) en
+   dubbelklik erop (of sleep het naar Claude Desktop > Instellingen > Extensies).
 2. Klik op **Installeren** en vul de instellingen in (zie hieronder).
    Minimaal: Apple ID en het app-specifieke wachtwoord.
 3. Vraag Claude: *"Gebruik verbinding_testen"*. Je ziet welke diensten en
@@ -178,7 +179,28 @@ npm run bundle    # dist/index.js en dist/icloud-mcp-<versie>.mcpb
 node scripts/profiles.mjs   # tools/list per instellingsprofiel
 ```
 
-De tests gebruiken geen echt iCloud-account. Opbouw:
+De tests gebruiken geen echt iCloud-account.
+
+### Een release maken
+
+Versienummers volgen `MAJOR.MINOR.PATCH`: het eerste getal voor grote nieuwe
+functionaliteit, het tweede voor een kleinere nieuwe functie, het derde voor
+bugfixes.
+
+1. Zet het nieuwe nummer in `package.json`, `manifest.json` en
+   `SERVER_VERSION` in `src/server.ts` (een test bewaakt dat ze gelijk zijn).
+2. Voeg bovenaan `CHANGELOG.md` een sectie toe:
+   `## 0.2.0 — korte titel (JJJJ-MM-DD)`.
+3. Commit, en push een tag:
+
+   ```bash
+   git tag -a v0.2.0 -m "v0.2.0" && git push origin main v0.2.0
+   ```
+
+De workflow *Release* test en bundelt de code, maakt de GitHub-release met de
+tekst uit de CHANGELOG, en hangt `icloud-mcp-<versie>.mcpb` en
+`SHA256SUMS.txt` eraan. Komt de tag niet overeen met de versie in de bestanden,
+dan stopt de workflow zonder release. Opbouw:
 
 | Map | Inhoud |
 |---|---|

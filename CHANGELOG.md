@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.1.0 (2026-12-17)
+Versienummers volgen `MAJOR.MINOR.PATCH`:
+
+- **MAJOR** (eerste getal): grote nieuwe functionaliteit, of een wijziging
+  waarbij bestaande instellingen of tools anders werken.
+- **MINOR** (tweede getal): een nieuwe, kleinere functie.
+- **PATCH** (derde getal): alleen bugfixes.
+
+## 0.1.0 — eerste versie (2026-12-17)
 
 Eerste versie. Een nieuw geschreven TypeScript-server; er is geen code
 overgenomen van bestaande iCloud-MCP-projecten.
