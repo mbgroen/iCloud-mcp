@@ -30,23 +30,23 @@ export class ICloudError extends Error {
 async function check(response: Response, what: string): Promise<void> {
   if (response.ok) return;
   if (response.status === 412) {
-    throw new ICloudError(`${what} is intussen elders gewijzigd. Haal het opnieuw op en probeer het nog eens.`);
+    throw new ICloudError(`${what} was changed elsewhere in the meantime. Fetch it again and retry.`);
   }
   if (response.status === 401 || response.status === 403) {
-    throw new ICloudError(`${what}: iCloud weigert de toegang (${response.status}). Controleer Apple ID en app-specifiek wachtwoord.`);
+    throw new ICloudError(`${what}: iCloud denied access (${response.status}). Check the Apple ID and app-specific password.`);
   }
-  if (response.status === 404) throw new ICloudError(`${what}: niet gevonden.`);
-  throw new ICloudError(`${what} mislukt: iCloud antwoordde ${response.status} ${response.statusText}.`);
+  if (response.status === 404) throw new ICloudError(`${what}: not found.`);
+  throw new ICloudError(`${what} failed: iCloud answered ${response.status} ${response.statusText}.`);
 }
 
 function loginError(error: unknown, service: string): ICloudError {
   const message = error instanceof Error ? error.message : String(error);
   if (/401|unauthori[sz]ed|invalid credentials/i.test(message)) {
     return new ICloudError(
-      `Inloggen bij iCloud ${service} mislukt: Apple ID of app-specifiek wachtwoord klopt niet.`,
+      `Signing in to iCloud ${service} failed: the Apple ID or app-specific password is wrong.`,
     );
   }
-  return new ICloudError(`Verbinden met iCloud ${service} mislukt: ${message}`);
+  return new ICloudError(`Connecting to iCloud ${service} failed: ${message}`);
 }
 
 class LazyDav {
@@ -68,7 +68,7 @@ class LazyDav {
         defaultAccountType: this.accountType,
       }).catch((error: unknown) => {
         this.client = undefined;
-        throw loginError(error, this.accountType === 'caldav' ? 'Agenda' : 'Contacten');
+        throw loginError(error, this.accountType === 'caldav' ? 'Calendar' : 'Contacts');
       });
     }
     return this.client;
@@ -84,9 +84,9 @@ function filenameFor(uid: string, extension: string): string {
 
 export interface CalendarSummary {
   id: string;
-  naam: string;
-  kleur?: string;
-  alleen_lezen?: boolean;
+  name: string;
+  color?: string;
+  read_only?: boolean;
 }
 
 export class CalendarStore {
@@ -110,10 +110,10 @@ export class CalendarStore {
   static summary(calendar: DAVCalendar): CalendarSummary {
     const summary: CalendarSummary = {
       id: calendar.url,
-      naam: typeof calendar.displayName === 'string' ? calendar.displayName : calendar.url,
+      name: typeof calendar.displayName === 'string' ? calendar.displayName : calendar.url,
     };
     const colour = (calendar as { calendarColor?: unknown }).calendarColor;
-    if (typeof colour === 'string') summary.kleur = colour;
+    if (typeof colour === 'string') summary.color = colour;
     return summary;
   }
 
@@ -126,7 +126,7 @@ export class CalendarStore {
       calendars.find((c) => String(c.displayName ?? '').toLowerCase() === wanted);
     if (!found) {
       const names = calendars.map((c) => String(c.displayName ?? c.url)).join(', ');
-      throw new ICloudError(`Agenda "${idOrName}" bestaat niet. Beschikbaar: ${names}.`);
+      throw new ICloudError(`Calendar "${idOrName}" does not exist. Available: ${names}.`);
     }
     return found;
   }
@@ -137,7 +137,7 @@ export class CalendarStore {
     const found = calendars
       .filter((c) => objectUrl.startsWith(c.url))
       .sort((a, b) => b.url.length - a.url.length)[0];
-    if (!found) throw new ICloudError('Deze afspraak hoort niet bij een van je agenda\'s.');
+    if (!found) throw new ICloudError('This event does not belong to one of your calendars.');
     return found;
   }
 
@@ -153,7 +153,7 @@ export class CalendarStore {
     const calendar = await this.calendarOf(url);
     const client = await this.dav.get();
     const [object] = await client.fetchCalendarObjects({ calendar, objectUrls: [url], useMultiGet: true });
-    if (!object?.data) throw new ICloudError('Afspraak niet gevonden.');
+    if (!object?.data) throw new ICloudError('Event not found.');
     return { calendar, object };
   }
 
@@ -166,20 +166,20 @@ export class CalendarStore {
       iCalString: ics,
       headers: { 'If-None-Match': '*' },
     });
-    await check(response, 'Afspraak aanmaken');
+    await check(response, 'Creating the event');
     return new URL(filename, calendar.url.endsWith('/') ? calendar.url : `${calendar.url}/`).toString();
   }
 
   async update(object: DAVCalendarObject, ics: string): Promise<void> {
     const client = await this.dav.get();
     const response = await client.updateCalendarObject({ calendarObject: { ...object, data: ics } });
-    await check(response, 'Afspraak bijwerken');
+    await check(response, 'Updating the event');
   }
 
   async remove(object: DAVCalendarObject): Promise<void> {
     const client = await this.dav.get();
     const response = await client.deleteCalendarObject({ calendarObject: object });
-    await check(response, 'Afspraak verwijderen');
+    await check(response, 'Deleting the event');
   }
 
   async ping(): Promise<number> {
@@ -203,14 +203,14 @@ export class ContactStore {
     if (!this.books) {
       const client = await this.dav.get();
       this.books = await client.fetchAddressBooks();
-      if (this.books.length === 0) throw new ICloudError('Geen adresboek gevonden in iCloud.');
+      if (this.books.length === 0) throw new ICloudError('No address book found in iCloud.');
     }
     return this.books;
   }
 
   async defaultBook(): Promise<DAVAddressBook> {
     const [book] = await this.addressBooks();
-    if (!book) throw new ICloudError('Geen adresboek gevonden in iCloud.');
+    if (!book) throw new ICloudError('No address book found in iCloud.');
     return book;
   }
 
@@ -228,7 +228,7 @@ export class ContactStore {
     const book = await this.defaultBook();
     const client = await this.dav.get();
     const [card] = await client.fetchVCards({ addressBook: book, objectUrls: [url], useMultiGet: true });
-    if (!card?.data) throw new ICloudError('Contact niet gevonden.');
+    if (!card?.data) throw new ICloudError('Contact not found.');
     return card;
   }
 
@@ -250,14 +250,14 @@ export class ContactStore {
   async update(card: DAVVCard, vcf: string): Promise<void> {
     const client = await this.dav.get();
     const response = await client.updateVCard({ vCard: { ...card, data: vcf } });
-    await check(response, 'Contact bijwerken');
+    await check(response, 'Updating the contact');
     this.cards = undefined;
   }
 
   async remove(card: DAVVCard): Promise<void> {
     const client = await this.dav.get();
     const response = await client.deleteVCard({ vCard: card });
-    await check(response, 'Contact verwijderen');
+    await check(response, 'Deleting the contact');
     this.cards = undefined;
   }
 

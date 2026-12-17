@@ -94,11 +94,11 @@ export function isDateOnly(value: string): boolean {
 
 export function parseDateOnly(value: string): { year: number; month: number; day: number } {
   const match = DATE_ONLY.exec(value.trim());
-  if (!match) throw new Error(`Ongeldige datum "${value}". Gebruik JJJJ-MM-DD.`);
+  if (!match) throw new Error(`Invalid date "${value}". Use YYYY-MM-DD.`);
   const result = { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
   const check = new Date(Date.UTC(result.year, result.month - 1, result.day));
   if (check.getUTCMonth() !== result.month - 1 || check.getUTCDate() !== result.day) {
-    throw new Error(`Ongeldige datum "${value}".`);
+    throw new Error(`Invalid date "${value}".`);
   }
   return result;
 }
@@ -132,7 +132,7 @@ export function parseInstant(value: string, tz: string): Date {
     if (!Number.isNaN(date.getTime())) return date;
   }
   throw new Error(
-    `Ongeldige datum/tijd "${value}". Gebruik bijvoorbeeld 2026-12-18T10:00 (lokale tijd) of 2026-12-18.`,
+    `Invalid date/time "${value}". Use for example 2026-12-18T10:00 (local time) or 2026-12-18.`,
   );
 }
 

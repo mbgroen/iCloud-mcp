@@ -1,19 +1,18 @@
 name: Release
 
-# Maakt een release zodra er een versietag (v1.2.3) gepusht wordt: testen,
-# de .mcpb bouwen, de release aanmaken met de tekst uit CHANGELOG.md, en de
-# .mcpb met checksum eraan hangen. Er wordt nooit een handmatig gebouwd
-# bestand geüpload, en elke asset is te herleiden tot de commit van de tag.
+# Creates a release when a version tag (v1.2.3) is pushed: test, build the
+# .mcpb, create the release with the notes from CHANGELOG.md, and attach the
+# .mcpb with its checksum. A hand-built file is never uploaded, and every
+# asset can be traced back to the tagged commit.
 
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
-  # Handmatig opnieuw draaien voor een bestaande tag, bijvoorbeeld als een
-  # upload is misgegaan.
+  # Re-run by hand for an existing tag, for example after a failed upload.
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Bestaande tag, bijvoorbeeld v0.1.0'
+        description: 'Existing tag, for example v0.1.0'
         required: true
         type: string
 
@@ -22,7 +21,7 @@ permissions:
 
 jobs:
   release:
-    name: Bouwen en publiceren
+    name: Build and publish
     runs-on: ubuntu-latest
 
     steps:
@@ -35,35 +34,35 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - name: Versie uit de tag halen en controleren
-        id: versie
+      - name: Read and check the version from the tag
+        id: version
         run: |
           tag='${{ inputs.tag || github.ref_name }}'
-          versie="${tag#v}"
+          version="${tag#v}"
           pkg=$(node -p "require('./package.json').version")
           man=$(node -p "require('./manifest.json').version")
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "versie=$versie" >> "$GITHUB_OUTPUT"
-          if [ "$pkg" != "$versie" ] || [ "$man" != "$versie" ]; then
-            echo "::error::Tag $tag hoort bij versie $versie, maar package.json staat op $pkg en manifest.json op $man."
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$pkg" != "$version" ] || [ "$man" != "$version" ]; then
+            echo "::error::Tag $tag means version $version, but package.json says $pkg and manifest.json says $man."
             exit 1
           fi
 
-      - name: Releasetekst uit CHANGELOG.md halen
+      - name: Take the release notes from CHANGELOG.md
         run: |
-          versie='${{ steps.versie.outputs.versie }}'
-          # Kop "## 0.1.0 — titel (datum)" tot de volgende "## ".
-          awk -v v="$versie" '
+          version='${{ steps.version.outputs.version }}'
+          # Heading "## 0.1.0 — title (date)" up to the next "## ".
+          awk -v v="$version" '
             $0 ~ "^## " v "( |$)" { inside=1; next }
             inside && /^## / { exit }
             inside { print }
           ' CHANGELOG.md > release-notes.md
-          titel=$(grep -m1 -E "^## ${versie//./\\.}( |$)" CHANGELOG.md | sed -E "s/^## ${versie//./\\.} *(— *)?//; s/ *\([0-9-]+\) *$//")
+          title=$(grep -m1 -E "^## ${version//./\\.}( |$)" CHANGELOG.md | sed -E "s/^## ${version//./\\.} *(— *)?//; s/ *\([0-9-]+\) *$//")
           if [ ! -s release-notes.md ]; then
-            echo "::error::CHANGELOG.md heeft geen sectie voor $versie."
+            echo "::error::CHANGELOG.md has no section for $version."
             exit 1
           fi
-          echo "TITEL=v$versie${titel:+ — $titel}" >> "$GITHUB_ENV"
+          echo "TITLE=v$version${title:+ — $title}" >> "$GITHUB_ENV"
           cat release-notes.md
 
       - run: npm ci
@@ -71,25 +70,25 @@ jobs:
       - run: npm test
       - run: npm run bundle
 
-      - name: tools/list per instellingsprofiel
+      - name: tools/list per settings profile
         run: node scripts/profiles.mjs
 
-      - name: Assets klaarzetten met checksum
+      - name: Prepare assets with checksum
         run: |
           mkdir -p release
-          cp dist/icloud-mcp-${{ steps.versie.outputs.versie }}.mcpb release/
+          cp dist/icloud-mcp-${{ steps.version.outputs.version }}.mcpb release/
           cd release
           sha256sum ./*.mcpb > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Release aanmaken of bijwerken
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.versie.outputs.tag }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" release/* --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" \
-              --title "$TITEL" --notes-file release-notes.md --verify-tag
+              --title "$TITLE" --notes-file release-notes.md --verify-tag
           fi

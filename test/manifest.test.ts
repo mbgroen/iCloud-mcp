@@ -8,16 +8,16 @@ const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 
 describe('manifest', () => {
-  it('versies zijn gelijk', () => {
+  it('versions match', () => {
     expect(manifest.version).toBe(pkg.version);
     expect(SERVER_VERSION).toBe(pkg.version);
   });
 
-  it('noemt precies de tools die de server kent', () => {
+  it('lists exactly the tools the server knows', () => {
     expect(manifest.tools.map((t: { name: string }) => t.name)).toEqual(ALL_TOOLS.map((t) => t.name));
   });
 
-  it('geeft elke instelling door als bekende omgevingsvariabele', () => {
+  it('passes every setting as a known environment variable', () => {
     const env = manifest.server.mcp_config.env as Record<string, string>;
     expect(Object.keys(env).sort()).toEqual(Object.values(ENV).sort());
     for (const value of Object.values(env)) {
@@ -26,7 +26,7 @@ describe('manifest', () => {
     }
   });
 
-  it('wachtwoord is gevoelig, alles behalve Agenda staat standaard uit', () => {
+  it('the password is sensitive; everything except Calendar is off by default', () => {
     const uc = manifest.user_config;
     expect(uc.app_password.sensitive).toBe(true);
     expect(uc.enable_calendar.default).toBe(true);

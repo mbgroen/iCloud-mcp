@@ -17,7 +17,7 @@ async function main(): Promise<void> {
     config = loadConfig(process.env, keychainPassword);
   } catch (error) {
     if (error instanceof ConfigError) {
-      console.error(`[${SERVER_NAME}] Configuratiefout: ${error.message}`);
+      console.error(`[${SERVER_NAME}] Configuration error: ${error.message}`);
       process.exit(1);
     }
     throw error;
@@ -25,17 +25,17 @@ async function main(): Promise<void> {
   const redactor = redactorFor(config.appleId, config.mailAddress, config.password);
   const log = (message: string) => console.error(redactor.redact(`[${SERVER_NAME}] ${message}`));
 
-  for (const warning of config.warnings) log(`Waarschuwing: ${warning}`);
+  for (const warning of config.warnings) log(`Warning: ${warning}`);
   const server = createServer(config);
-  log(`v${SERVER_VERSION} gestart. ${describeRights(config)}. ${toolsFor(config).length} tools beschikbaar.`);
+  log(`v${SERVER_VERSION} started. ${describeRights(config)}. ${toolsFor(config).length} tools available.`);
 
-  process.on('uncaughtException', (error) => log(`Onverwachte fout: ${error.message}`));
-  process.on('unhandledRejection', (reason) => log(`Onverwachte fout: ${reason instanceof Error ? reason.message : String(reason)}`));
+  process.on('uncaughtException', (error) => log(`Unexpected error: ${error.message}`));
+  process.on('unhandledRejection', (reason) => log(`Unexpected error: ${reason instanceof Error ? reason.message : String(reason)}`));
 
   await server.connect(new StdioServerTransport());
 }
 
 main().catch((error: unknown) => {
-  console.error(`[${SERVER_NAME}] Onherstelbare fout: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`[${SERVER_NAME}] Fatal error: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 });

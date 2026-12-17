@@ -20,49 +20,49 @@ export interface VLine {
 }
 
 export interface Typed {
-  waarde: string;
-  type?: string;
+  value: string;
+  label?: string;
 }
 
 export interface Address {
-  type?: string;
-  straat?: string;
-  plaats?: string;
-  provincie?: string;
-  postcode?: string;
-  land?: string;
+  label?: string;
+  street?: string;
+  city?: string;
+  region?: string;
+  postal_code?: string;
+  country?: string;
 }
 
 export interface ContactInfo {
   id: string;
   uid: string;
-  naam: string;
-  voornaam?: string;
-  achternaam?: string;
-  bijnaam?: string;
-  organisatie?: string;
-  afdeling?: string;
-  functie?: string;
+  name: string;
+  first_name?: string;
+  last_name?: string;
+  nickname?: string;
+  organization?: string;
+  department?: string;
+  job_title?: string;
   emails: Typed[];
-  telefoons: Typed[];
-  adressen: Address[];
-  verjaardag?: string;
-  notitie?: string;
+  phones: Typed[];
+  addresses: Address[];
+  birthday?: string;
+  note?: string;
   websites: string[];
 }
 
 export interface ContactInput {
-  voornaam?: string;
-  achternaam?: string;
-  bijnaam?: string;
-  organisatie?: string;
-  afdeling?: string;
-  functie?: string;
+  first_name?: string;
+  last_name?: string;
+  nickname?: string;
+  organization?: string;
+  department?: string;
+  job_title?: string;
   emails?: Typed[];
-  telefoons?: Typed[];
-  adressen?: Address[];
-  verjaardag?: string;
-  notitie?: string;
+  phones?: Typed[];
+  addresses?: Address[];
+  birthday?: string;
+  note?: string;
   websites?: string[];
 }
 
@@ -192,14 +192,14 @@ function typesOf(line: VLine): string[] {
 }
 
 const TYPE_LABELS: Record<string, string> = {
-  home: 'thuis',
-  work: 'werk',
-  cell: 'mobiel',
+  home: 'home',
+  work: 'work',
+  cell: 'mobile',
   iphone: 'iphone',
-  main: 'hoofdnummer',
+  main: 'main',
   fax: 'fax',
-  pager: 'pieper',
-  other: 'overig',
+  pager: 'pager',
+  other: 'other',
 };
 
 const LABEL_TYPES: Record<string, string> = Object.fromEntries(
@@ -236,46 +236,46 @@ export function contactInfo(text: string, id: string): ContactInfo {
   const info: ContactInfo = {
     id,
     uid: first(lines, 'UID')?.value ?? '',
-    naam: (fn ? unescapeText(fn.value) : `${given} ${last}`.trim()) || organisation || '(geen naam)',
+    name: (fn ? unescapeText(fn.value) : `${given} ${last}`.trim()) || organisation || '(no name)',
     emails: lines
       .filter((l) => l.name === 'EMAIL')
-      .map((l) => ({ waarde: unescapeText(l.value), ...withType(labelOf(l, lines)) })),
-    telefoons: lines
+      .map((l) => ({ value: unescapeText(l.value), ...withType(labelOf(l, lines)) })),
+    phones: lines
       .filter((l) => l.name === 'TEL')
-      .map((l) => ({ waarde: unescapeText(l.value), ...withType(labelOf(l, lines)) })),
-    adressen: lines
+      .map((l) => ({ value: unescapeText(l.value), ...withType(labelOf(l, lines)) })),
+    addresses: lines
       .filter((l) => l.name === 'ADR')
       .map((l) => {
         const [, , street = '', city = '', region = '', postal = '', country = ''] = splitUnescaped(l.value, ';').map(unescapeText);
         const address: Address = {};
         const type = labelOf(l, lines);
-        if (type) address.type = type;
-        if (street) address.straat = street;
-        if (city) address.plaats = city;
-        if (region) address.provincie = region;
-        if (postal) address.postcode = postal;
-        if (country) address.land = country;
+        if (type) address.label = type;
+        if (street) address.street = street;
+        if (city) address.city = city;
+        if (region) address.region = region;
+        if (postal) address.postal_code = postal;
+        if (country) address.country = country;
         return address;
       }),
     websites: lines.filter((l) => l.name === 'URL').map((l) => unescapeText(l.value)),
   };
-  if (given) info.voornaam = given;
-  if (last) info.achternaam = last;
+  if (given) info.first_name = given;
+  if (last) info.last_name = last;
   const nickname = first(lines, 'NICKNAME');
-  if (nickname) info.bijnaam = unescapeText(nickname.value);
-  if (organisation) info.organisatie = organisation;
-  if (department) info.afdeling = department;
+  if (nickname) info.nickname = unescapeText(nickname.value);
+  if (organisation) info.organization = organisation;
+  if (department) info.department = department;
   const title = first(lines, 'TITLE');
-  if (title) info.functie = unescapeText(title.value);
+  if (title) info.job_title = unescapeText(title.value);
   const bday = first(lines, 'BDAY');
-  if (bday) info.verjaardag = bday.value.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+  if (bday) info.birthday = bday.value.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
   const note = first(lines, 'NOTE');
-  if (note) info.notitie = unescapeText(note.value);
+  if (note) info.note = unescapeText(note.value);
   return info;
 }
 
-function withType(type: string | undefined): { type?: string } {
-  return type ? { type } : {};
+function withType(label: string | undefined): { label?: string } {
+  return label ? { label } : {};
 }
 
 // ---------------------------------------------------------- building ---
@@ -290,8 +290,8 @@ function typeParams(label: string | undefined, kind: 'EMAIL' | 'TEL' | 'ADR'): V
 }
 
 function displayName(input: ContactInput, fallback?: string): string {
-  const name = [input.voornaam, input.achternaam].filter((p) => p && p.trim()).join(' ').trim();
-  return name || input.organisatie?.trim() || fallback || '';
+  const name = [input.first_name, input.last_name].filter((p) => p && p.trim()).join(' ').trim();
+  return name || input.organization?.trim() || fallback || '';
 }
 
 const MANAGED = ['N', 'FN', 'NICKNAME', 'ORG', 'TITLE', 'EMAIL', 'TEL', 'ADR', 'BDAY', 'NOTE', 'URL'];
@@ -315,15 +315,15 @@ export function applyContact(lines: VLine[], input: ContactInput): VLine[] {
   const add = (line: VLine) => result.splice(end(), 0, line);
   const current = contactInfo(serializeCard(lines), '');
 
-  if (input.voornaam !== undefined || input.achternaam !== undefined) {
-    const given = input.voornaam ?? current.voornaam ?? '';
-    const family = input.achternaam ?? current.achternaam ?? '';
+  if (input.first_name !== undefined || input.last_name !== undefined) {
+    const given = input.first_name ?? current.first_name ?? '';
+    const family = input.last_name ?? current.last_name ?? '';
     removeProps(['N']);
     add({ name: 'N', params: [], value: `${escapeText(family)};${escapeText(given)};;;` });
   }
-  if (input.organisatie !== undefined || input.afdeling !== undefined) {
-    const organisation = input.organisatie ?? current.organisatie ?? '';
-    const department = input.afdeling ?? current.afdeling ?? '';
+  if (input.organization !== undefined || input.department !== undefined) {
+    const organisation = input.organization ?? current.organization ?? '';
+    const department = input.department ?? current.department ?? '';
     removeProps(['ORG']);
     if (organisation || department) add({ name: 'ORG', params: [], value: `${escapeText(organisation)};${escapeText(department)}` });
   }
@@ -332,31 +332,31 @@ export function applyContact(lines: VLine[], input: ContactInput): VLine[] {
     removeProps([name]);
     if (value.trim() !== '') add({ name, params: [], value: transform(value.trim()) });
   };
-  single('NICKNAME', input.bijnaam);
-  single('TITLE', input.functie);
-  single('NOTE', input.notitie);
-  single('BDAY', input.verjaardag, (v) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Verjaardag moet de vorm JJJJ-MM-DD hebben.');
+  single('NICKNAME', input.nickname);
+  single('TITLE', input.job_title);
+  single('NOTE', input.note);
+  single('BDAY', input.birthday, (v) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Birthday must have the form YYYY-MM-DD.');
     return v;
   });
   if (input.emails !== undefined) {
     removeProps(['EMAIL']);
     for (const email of input.emails) {
-      if (!/^[^\s@]+@[^\s@]+$/.test(email.waarde.trim())) throw new Error(`Ongeldig e-mailadres "${email.waarde}".`);
-      add({ name: 'EMAIL', params: typeParams(email.type, 'EMAIL'), value: escapeText(email.waarde.trim()) });
+      if (!/^[^\s@]+@[^\s@]+$/.test(email.value.trim())) throw new Error(`Invalid email address "${email.value}".`);
+      add({ name: 'EMAIL', params: typeParams(email.label, 'EMAIL'), value: escapeText(email.value.trim()) });
     }
   }
-  if (input.telefoons !== undefined) {
+  if (input.phones !== undefined) {
     removeProps(['TEL']);
-    for (const phone of input.telefoons) {
-      add({ name: 'TEL', params: typeParams(phone.type, 'TEL'), value: escapeText(phone.waarde.trim()) });
+    for (const phone of input.phones) {
+      add({ name: 'TEL', params: typeParams(phone.label, 'TEL'), value: escapeText(phone.value.trim()) });
     }
   }
-  if (input.adressen !== undefined) {
+  if (input.addresses !== undefined) {
     removeProps(['ADR']);
-    for (const address of input.adressen) {
-      const parts = ['', '', address.straat, address.plaats, address.provincie, address.postcode, address.land];
-      add({ name: 'ADR', params: typeParams(address.type, 'ADR'), value: parts.map((p) => escapeText(p ?? '')).join(';') });
+    for (const address of input.addresses) {
+      const parts = ['', '', address.street, address.city, address.region, address.postal_code, address.country];
+      add({ name: 'ADR', params: typeParams(address.label, 'ADR'), value: parts.map((p) => escapeText(p ?? '')).join(';') });
     }
   }
   if (input.websites !== undefined) {
@@ -365,22 +365,22 @@ export function applyContact(lines: VLine[], input: ContactInput): VLine[] {
   }
 
   // FN is required and follows the name unless the card had a custom one.
-  const touchedName = input.voornaam !== undefined || input.achternaam !== undefined || input.organisatie !== undefined;
+  const touchedName = input.first_name !== undefined || input.last_name !== undefined || input.organization !== undefined;
   if (touchedName || !first(result, 'FN')) {
     const merged = contactInfo(serializeCard(result), '');
     const fn = displayName(
-      { voornaam: merged.voornaam, achternaam: merged.achternaam, organisatie: merged.organisatie },
-      merged.emails[0]?.waarde,
+      { first_name: merged.first_name, last_name: merged.last_name, organization: merged.organization },
+      merged.emails[0]?.value,
     );
-    if (!fn) throw new Error('Een contact heeft een naam, organisatie of e-mailadres nodig.');
+    if (!fn) throw new Error('A contact needs a name, organization or email address.');
     removeProps(['FN']);
     add({ name: 'FN', params: [], value: escapeText(fn) });
   }
   // Organisation-only cards show as companies in Apple Contacts.
   const merged = contactInfo(serializeCard(result), '');
-  const hasPersonalName = Boolean(merged.voornaam || merged.achternaam);
+  const hasPersonalName = Boolean(merged.first_name || merged.last_name);
   result = result.filter((l) => l.name !== 'X-ABSHOWAS');
-  if (!hasPersonalName && merged.organisatie) add({ name: 'X-ABSHOWAS', params: [], value: 'COMPANY' });
+  if (!hasPersonalName && merged.organization) add({ name: 'X-ABSHOWAS', params: [], value: 'COMPANY' });
   if (!first(result, 'N')) add({ name: 'N', params: [], value: ';;;;' });
   touchRev(result);
   return result;
@@ -397,7 +397,7 @@ export function newCard(input: ContactInput): { uid: string; vcf: string } {
   const base: VLine[] = [
     { name: 'BEGIN', params: [], value: 'VCARD' },
     { name: 'VERSION', params: [], value: '3.0' },
-    { name: 'PRODID', params: [], value: '-//mbgroen//icloud-mcp//NL' },
+    { name: 'PRODID', params: [], value: '-//mbgroen//icloud-mcp//EN' },
     { name: 'UID', params: [], value: uid },
     { name: 'END', params: [], value: 'VCARD' },
   ];
@@ -413,8 +413,8 @@ export function isManagedProperty(name: string): boolean {
 export interface GroupInfo {
   id: string;
   uid: string;
-  naam: string;
-  leden: string[];
+  name: string;
+  members: string[];
 }
 
 export function groupInfo(text: string, id: string): GroupInfo {
@@ -422,8 +422,8 @@ export function groupInfo(text: string, id: string): GroupInfo {
   return {
     id,
     uid: first(lines, 'UID')?.value ?? '',
-    naam: unescapeText(first(lines, 'FN')?.value ?? first(lines, 'N')?.value ?? '(geen naam)'),
-    leden: lines
+    name: unescapeText(first(lines, 'FN')?.value ?? first(lines, 'N')?.value ?? '(no name)'),
+    members: lines
       .filter((l) => l.name === 'X-ADDRESSBOOKSERVER-MEMBER')
       .map((l) => l.value.replace(/^urn:uuid:/i, '')),
   };
@@ -434,7 +434,7 @@ export function newGroup(name: string): { uid: string; vcf: string } {
   const lines: VLine[] = [
     { name: 'BEGIN', params: [], value: 'VCARD' },
     { name: 'VERSION', params: [], value: '3.0' },
-    { name: 'PRODID', params: [], value: '-//mbgroen//icloud-mcp//NL' },
+    { name: 'PRODID', params: [], value: '-//mbgroen//icloud-mcp//EN' },
     { name: 'UID', params: [], value: uid },
     { name: 'N', params: [], value: escapeText(name) },
     { name: 'FN', params: [], value: escapeText(name) },
@@ -446,25 +446,25 @@ export function newGroup(name: string): { uid: string; vcf: string } {
 
 export function updateGroup(
   text: string,
-  changes: { naam?: string; toevoegen?: string[]; verwijderen?: string[] },
+  changes: { name?: string; add?: string[]; remove?: string[] },
 ): string {
   let lines = parseCard(text);
   const end = () => {
     const index = lines.findIndex((l) => l.name === 'END');
     return index < 0 ? lines.length : index;
   };
-  if (changes.naam !== undefined && changes.naam.trim() !== '') {
+  if (changes.name !== undefined && changes.name.trim() !== '') {
     lines = lines.filter((l) => l.name !== 'N' && l.name !== 'FN');
-    lines.splice(end(), 0, { name: 'N', params: [], value: escapeText(changes.naam) }, { name: 'FN', params: [], value: escapeText(changes.naam) });
+    lines.splice(end(), 0, { name: 'N', params: [], value: escapeText(changes.name) }, { name: 'FN', params: [], value: escapeText(changes.name) });
   }
-  const remove = new Set((changes.verwijderen ?? []).map((uid) => uid.toUpperCase()));
+  const remove = new Set((changes.remove ?? []).map((uid) => uid.toUpperCase()));
   lines = lines.filter(
     (l) => !(l.name === 'X-ADDRESSBOOKSERVER-MEMBER' && remove.has(l.value.replace(/^urn:uuid:/i, '').toUpperCase())),
   );
   const present = new Set(
     lines.filter((l) => l.name === 'X-ADDRESSBOOKSERVER-MEMBER').map((l) => l.value.replace(/^urn:uuid:/i, '').toUpperCase()),
   );
-  for (const uid of changes.toevoegen ?? []) {
+  for (const uid of changes.add ?? []) {
     if (present.has(uid.toUpperCase())) continue;
     lines.splice(end(), 0, { name: 'X-ADDRESSBOOKSERVER-MEMBER', params: [], value: `urn:uuid:${uid}` });
     present.add(uid.toUpperCase());

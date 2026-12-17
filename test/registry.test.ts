@@ -10,83 +10,83 @@ const tool = (name: string) => {
   return found;
 };
 
-describe('registratie per profiel', () => {
-  it('tool-namen zijn uniek en snake_case', () => {
+describe('registration per profile', () => {
+  it('tool names are unique and snake_case', () => {
     const all = ALL_TOOLS.map((t) => t.name);
     expect(new Set(all).size).toBe(all.length);
     for (const name of all) expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   });
 
-  it('alles uit: alleen verbinding_testen', () => {
-    expect(names(config({ ICLOUD_ENABLE_CALENDAR: 'false' }))).toEqual(['verbinding_testen']);
+  it('everything off: only test_connection', () => {
+    expect(names(config({ ICLOUD_ENABLE_CALENDAR: 'false' }))).toEqual(['test_connection']);
   });
 
-  it('standaard: agenda lezen', () => {
+  it('default: calendar read', () => {
     expect(names(config())).toEqual(
-      ['afspraak_ophalen', 'afspraken_zoeken', 'agenda_lijst', 'verbinding_testen', 'vrije_tijd_zoeken'].sort(),
+      ['calendar_find_free_time', 'calendar_get_event', 'calendar_list_calendars', 'calendar_search_events', 'test_connection'].sort(),
     );
   });
 
-  it('lezen laat geen enkele schrijvende tool zien', () => {
+  it('read shows no writing tool at all', () => {
     const c = config({ ICLOUD_ENABLE_CONTACTS: 'true', ICLOUD_ENABLE_MAIL: 'true' });
     for (const t of toolsFor(c)) {
-      expect(t.access).toBe('lezen');
+      expect(t.access).toBe('read');
       expect(t.sends).not.toBe(true);
     }
   });
 
-  it('schrijven zonder verwijderen: geen destructieve tools, wel concepten en beantwoorden als concept', () => {
+  it('write without delete: no destructive tools, but drafts and reply as draft', () => {
     const c = config({ ICLOUD_ENABLE_CONTACTS: 'true', ICLOUD_ENABLE_MAIL: 'true', ICLOUD_ALLOW_WRITE: 'true' });
     const list = names(c);
-    expect(list).toContain('afspraak_aanmaken');
-    expect(list).toContain('mail_naar_prullenbak');
-    expect(list).toContain('mail_concept_maken');
-    expect(list).toContain('mail_beantwoorden');
-    expect(list).not.toContain('afspraak_verwijderen');
-    expect(list).not.toContain('mail_definitief_verwijderen');
-    expect(list).not.toContain('mail_map_verwijderen');
-    expect(list).not.toContain('mail_verzenden');
-    // Reply without als_concept would send: refused.
-    expect(denyReason(tool('mail_beantwoorden'), { als_concept: false }, c)).toMatch(/verzenden staat uit/);
-    expect(denyReason(tool('mail_beantwoorden'), { als_concept: true }, c)).toBeUndefined();
+    expect(list).toContain('calendar_create_event');
+    expect(list).toContain('mail_trash');
+    expect(list).toContain('mail_create_draft');
+    expect(list).toContain('mail_reply');
+    expect(list).not.toContain('calendar_delete_event');
+    expect(list).not.toContain('mail_delete_permanently');
+    expect(list).not.toContain('mail_delete_folder');
+    expect(list).not.toContain('mail_send');
+    // A reply without as_draft would send: refused.
+    expect(denyReason(tool('mail_reply'), { as_draft: false }, c)).toMatch(/sending is off/);
+    expect(denyReason(tool('mail_reply'), { as_draft: true }, c)).toBeUndefined();
   });
 
-  it('verzenden zonder schrijven: verzenden en beantwoorden, maar geen concepten', () => {
-    const c = config({ ICLOUD_ENABLE_MAIL: 'true', ICLOUD_ALLOW_MAIL_SEND: 'true', ICLOUD_MAIL_ALLOWED_RECIPIENTS: 'a@b.nl' });
+  it('send without write: send and reply, but no drafts', () => {
+    const c = config({ ICLOUD_ENABLE_MAIL: 'true', ICLOUD_ALLOW_MAIL_SEND: 'true', ICLOUD_MAIL_ALLOWED_RECIPIENTS: 'a@b.com' });
     const list = names(c);
-    expect(list).toContain('mail_verzenden');
-    expect(list).toContain('mail_beantwoorden');
-    expect(list).not.toContain('mail_concept_maken');
-    expect(denyReason(tool('mail_beantwoorden'), { als_concept: true }, c)).toMatch(/Schrijven toestaan/);
+    expect(list).toContain('mail_send');
+    expect(list).toContain('mail_reply');
+    expect(list).not.toContain('mail_create_draft');
+    expect(denyReason(tool('mail_reply'), { as_draft: true }, c)).toMatch(/Allow writing/);
   });
 
-  it('verzenden zonder ontvangerslijst: geen verzendtools', () => {
+  it('send without a recipient list: no send tools', () => {
     const c = config({ ICLOUD_ENABLE_MAIL: 'true', ICLOUD_ALLOW_MAIL_SEND: 'true' });
-    expect(names(c).filter((n) => /verzenden|beantwoorden|doorsturen/.test(n))).toEqual([]);
+    expect(names(c).filter((n) => /send|reply|forward/.test(n))).toEqual([]);
   });
 
-  it('volledig: alle tools van ingeschakelde diensten', () => {
+  it('full: all tools of the enabled services', () => {
     const c = config({
       ICLOUD_ENABLE_CONTACTS: 'true',
       ICLOUD_ENABLE_MAIL: 'true',
       ICLOUD_ALLOW_WRITE: 'true',
       ICLOUD_ALLOW_DESTRUCTIVE: 'true',
       ICLOUD_ALLOW_MAIL_SEND: 'true',
-      ICLOUD_MAIL_ALLOWED_RECIPIENTS: 'a@b.nl',
+      ICLOUD_MAIL_ALLOWED_RECIPIENTS: 'a@b.com',
     });
     expect(names(c)).toEqual(ALL_TOOLS.map((t) => t.name).sort());
   });
 
-  it('dienst uit: aanroep wordt ook bij directe aanroep geweigerd', () => {
+  it('service off: a direct call is refused too', () => {
     const c = config({ ICLOUD_ALLOW_WRITE: 'true' });
-    expect(denyReason(tool('contact_aanmaken'), {}, c)).toMatch(/Contacten staat uit/);
-    expect(denyReason(tool('afspraak_verwijderen'), {}, c)).toMatch(/Onomkeerbare acties/);
+    expect(denyReason(tool('contacts_create'), {}, c)).toMatch(/Contacts is turned off/);
+    expect(denyReason(tool('calendar_delete_event'), {}, c)).toMatch(/Allow irreversible actions/);
   });
 
-  it('bevestiging bij verzenden en definitief verwijderen, niet bij concepten', () => {
-    expect(needsConfirmation(tool('mail_verzenden'), {})).toBe(true);
-    expect(needsConfirmation(tool('mail_beantwoorden'), { als_concept: true })).toBe(false);
-    expect(needsConfirmation(tool('mail_definitief_verwijderen'), {})).toBe(true);
-    expect(needsConfirmation(tool('afspraak_aanmaken'), {})).toBe(false);
+  it('confirmation for sending and permanent deletion, not for drafts', () => {
+    expect(needsConfirmation(tool('mail_send'), {})).toBe(true);
+    expect(needsConfirmation(tool('mail_reply'), { as_draft: true })).toBe(false);
+    expect(needsConfirmation(tool('mail_delete_permanently'), {})).toBe(true);
+    expect(needsConfirmation(tool('calendar_create_event'), {})).toBe(false);
   });
 });

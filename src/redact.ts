@@ -23,10 +23,10 @@ export class Redactor {
   redact(text: string): string {
     let output = text;
     for (const needle of this.needles) {
-      output = output.split(needle).join('[verborgen]');
+      output = output.split(needle).join('[redacted]');
     }
     // Basic auth headers built from the login and the password.
-    return output.replace(/(Basic\s+)[A-Za-z0-9+/=]{8,}/g, '$1[verborgen]');
+    return output.replace(/(Basic\s+)[A-Za-z0-9+/=]{8,}/g, '$1[redacted]');
   }
 }
 

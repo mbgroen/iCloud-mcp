@@ -15,10 +15,10 @@ async function connect(ctxOverride?: Partial<Context>, extra: Record<string, str
       throw new Error(`login failed for test@icloud.com:${PASSWORD} (Basic ${Buffer.from(`test@icloud.com:${PASSWORD}`).toString('base64')})`);
     },
     contacts: () => {
-      throw new Error('niet gebruikt');
+      throw new Error('not used');
     },
     mail: () => {
-      throw new Error('niet gebruikt');
+      throw new Error('not used');
     },
     ...ctxOverride,
   } as Context;
@@ -29,50 +29,50 @@ async function connect(ctxOverride?: Partial<Context>, extra: Record<string, str
   return client;
 }
 
-describe('MCP-server', () => {
-  it('tools/list toont alleen toegestane tools, met annotaties', async () => {
+describe('MCP server', () => {
+  it('tools/list shows only allowed tools, with annotations', async () => {
     const client = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['afspraak_ophalen', 'afspraken_zoeken', 'agenda_lijst', 'verbinding_testen', 'vrije_tijd_zoeken'],
+      ['calendar_find_free_time', 'calendar_get_event', 'calendar_list_calendars', 'calendar_search_events', 'test_connection'],
     );
     expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
   });
 
-  it('instructies noemen het rechtenniveau', async () => {
+  it('instructions state the access level', async () => {
     const client = await connect();
-    expect(client.getInstructions()).toMatch(/Huidig rechtenniveau: Alleen lezen/);
+    expect(client.getInstructions()).toMatch(/Current access level: Read only/);
   });
 
-  it('wachtwoord verdwijnt uit foutmeldingen', async () => {
+  it('the password is removed from errors', async () => {
     const client = await connect();
-    const result = await client.callTool({ name: 'agenda_lijst', arguments: {} });
+    const result = await client.callTool({ name: 'calendar_list_calendars', arguments: {} });
     const text = JSON.stringify(result);
     expect(result.isError).toBe(true);
     expect(text).not.toContain(PASSWORD);
     expect(text).not.toContain(Buffer.from(`test@icloud.com:${PASSWORD}`).toString('base64'));
-    expect(text).toContain('[verborgen]');
+    expect(text).toContain('[redacted]');
   });
 
-  it('wachtwoord verdwijnt uit gewone resultaten', async () => {
+  it('the password is removed from normal results', async () => {
     const client = await connect({
       calendar: () => ({ listCalendars: async () => [{ url: `https://x/${PASSWORD}/`, displayName: PASSWORD }] }) as never,
     });
-    const result = await client.callTool({ name: 'agenda_lijst', arguments: {} });
+    const result = await client.callTool({ name: 'calendar_list_calendars', arguments: {} });
     expect(JSON.stringify(result)).not.toContain(PASSWORD);
   });
 
-  it('verbinding_testen geeft het wachtwoord nooit terug', async () => {
+  it('test_connection never returns the password', async () => {
     const client = await connect();
-    const result = await client.callTool({ name: 'verbinding_testen', arguments: { test: false } });
+    const result = await client.callTool({ name: 'test_connection', arguments: { test: false } });
     const text = JSON.stringify(result);
     expect(text).not.toContain(PASSWORD);
-    expect(text).toContain('ingesteld');
+    expect(text).toContain('"password\\": \\"set');
   });
 
-  it('een niet-geregistreerde tool bestaat niet voor de host', async () => {
+  it('an unregistered tool does not exist for the host', async () => {
     const client = await connect();
-    const result = await client.callTool({ name: 'afspraak_verwijderen', arguments: { id: 'x' } });
+    const result = await client.callTool({ name: 'calendar_delete_event', arguments: { id: 'x' } });
     expect(result.isError).toBe(true);
   });
 });

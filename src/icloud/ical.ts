@@ -29,25 +29,25 @@ export interface EventInfo {
   /** URL of the calendar object; use it to update or delete. */
   id: string;
   uid: string;
-  kalender?: string;
-  titel: string;
+  calendar?: string;
+  title: string;
   start: string;
-  eind: string;
-  hele_dag: boolean;
-  locatie?: string;
-  beschrijving?: string;
+  end: string;
+  all_day: boolean;
+  location?: string;
+  description?: string;
   url?: string;
-  terugkerend: boolean;
-  herhaling?: string;
+  recurring: boolean;
+  recurrence?: string;
   /** For one occurrence of a recurring event: identifies that occurrence. */
-  herhaling_id?: string;
+  occurrence_id?: string;
   status?: string;
   /** Number of attendees; events with attendees are invitations. */
-  deelnemers?: number;
-  organisator?: string;
-  herinneringen_minuten?: number[];
+  attendees?: number;
+  organizer?: string;
+  alarm_minutes?: number[];
   /** True when the event does not block time (TRANSP:TRANSPARENT). */
-  vrij?: boolean;
+  free?: boolean;
 }
 
 /** Start/end as instants, for free-time calculations. */
@@ -149,27 +149,27 @@ function describe(
   const info: EventInfo = {
     id,
     uid: textValue(component, 'uid') ?? '',
-    titel: textValue(component, 'summary') ?? '(geen titel)',
+    title: textValue(component, 'summary') ?? '(no title)',
     start: formatTime(start, tz, false),
-    eind: formatTime(end, tz, start.isDate),
-    hele_dag: start.isDate,
-    terugkerend: recurring,
+    end: formatTime(end, tz, start.isDate),
+    all_day: start.isDate,
+    recurring: recurring,
   };
   const location = textValue(component, 'location');
-  if (location) info.locatie = location;
+  if (location) info.location = location;
   const description = textValue(component, 'description');
-  if (description) info.beschrijving = description;
+  if (description) info.description = description;
   const url = textValue(component, 'url');
   if (url) info.url = url;
-  if (rrule) info.herhaling = rrule.toString();
-  if (recurrenceId) info.herhaling_id = formatTime(recurrenceId, tz, false);
+  if (rrule) info.recurrence = rrule.toString();
+  if (recurrenceId) info.occurrence_id = formatTime(recurrenceId, tz, false);
   const status = textValue(component, 'status');
   if (status) info.status = status;
-  if (attendees > 0) info.deelnemers = attendees;
-  if (organizer) info.organisator = organizer.replace(/^mailto:/i, '');
+  if (attendees > 0) info.attendees = attendees;
+  if (organizer) info.organizer = organizer.replace(/^mailto:/i, '');
   const alarms = alarmMinutes(component);
-  if (alarms.length > 0) info.herinneringen_minuten = alarms;
-  if (textValue(component, 'transp')?.toUpperCase() === 'TRANSPARENT') info.vrij = true;
+  if (alarms.length > 0) info.alarm_minutes = alarms;
+  if (textValue(component, 'transp')?.toUpperCase() === 'TRANSPARENT') info.free = true;
   return info;
 }
 
@@ -264,15 +264,15 @@ export function hasAttendees(data: string): boolean {
 // ---------------------------------------------------------------- writing ---
 
 export interface EventInput {
-  titel?: string;
+  title?: string;
   start?: string;
-  eind?: string;
-  hele_dag?: boolean;
-  locatie?: string;
-  beschrijving?: string;
+  end?: string;
+  all_day?: boolean;
+  location?: string;
+  description?: string;
   url?: string;
-  herhaling?: string;
-  herinneringen_minuten?: number[];
+  recurrence?: string;
+  alarm_minutes?: number[];
 }
 
 /** VTIMEZONE for an IANA zone, with its TZID set to the zone's own name. */
@@ -346,12 +346,12 @@ function setAlarms(component: Component, minutes: number[] | undefined, title: s
 export function validateRrule(rrule: string): string {
   const trimmed = rrule.trim().replace(/^RRULE:/i, '');
   if (!/^FREQ=(SECONDLY|MINUTELY|HOURLY|DAILY|WEEKLY|MONTHLY|YEARLY)\b/i.test(trimmed)) {
-    throw new Error(`Ongeldige herhaling "${rrule}". Gebruik een RRULE, bijvoorbeeld FREQ=WEEKLY;BYDAY=MO.`);
+    throw new Error(`Invalid recurrence "${rrule}". Use an RRULE, for example FREQ=WEEKLY;BYDAY=MO.`);
   }
   try {
     return ICAL.Recur.fromString(trimmed).toString();
   } catch {
-    throw new Error(`Ongeldige herhaling "${rrule}".`);
+    throw new Error(`Invalid recurrence "${rrule}".`);
   }
 }
 
@@ -359,12 +359,12 @@ export function validateRrule(rrule: string): string {
 function applyTimes(
   component: Component,
   vcal: Component,
-  input: { start?: string; eind?: string; hele_dag?: boolean },
+  input: { start?: string; end?: string; all_day?: boolean },
   tz: string,
   previous?: { start: Date; end: Date; allDay: boolean; days: number },
 ): void {
   const allDay =
-    input.hele_dag ?? (input.start !== undefined ? isDateOnly(input.start) : previous?.allDay ?? false);
+    input.all_day ?? (input.start !== undefined ? isDateOnly(input.start) : previous?.allDay ?? false);
 
   if (allDay) {
     const startDay = input.start
@@ -375,13 +375,13 @@ function applyTimes(
             return { year: w.year, month: w.month, day: w.day };
           })()
         : undefined;
-    if (!startDay) throw new Error('Geef een startdatum op.');
-    const lastDay = input.eind
-      ? parseDateOnly(input.eind.slice(0, 10))
+    if (!startDay) throw new Error('Provide a start date.');
+    const lastDay = input.end
+      ? parseDateOnly(input.end.slice(0, 10))
       : addDays(startDay, Math.max((previous?.allDay ? previous.days : 1) - 1, 0));
     const endExclusive = addDays(lastDay, 1);
     if (Date.UTC(endExclusive.year, endExclusive.month - 1, endExclusive.day) <= Date.UTC(startDay.year, startDay.month - 1, startDay.day)) {
-      throw new Error('De einddatum ligt voor de startdatum.');
+      throw new Error('The end date is before the start date.');
     }
     setDate(component, 'dtstart', startDay);
     setDate(component, 'dtend', endExclusive);
@@ -390,12 +390,12 @@ function applyTimes(
   }
 
   const start = input.start ? parseInstant(input.start, tz) : previous?.start;
-  if (!start) throw new Error('Geef een starttijd op.');
+  if (!start) throw new Error('Provide a start time.');
   let end: Date;
-  if (input.eind) end = parseInstant(input.eind, tz);
+  if (input.end) end = parseInstant(input.end, tz);
   else if (previous && !previous.allDay) end = new Date(start.getTime() + (previous.end.getTime() - previous.start.getTime()));
   else end = new Date(start.getTime() + 60 * 60 * 1000);
-  if (end <= start) throw new Error('De eindtijd moet na de starttijd liggen.');
+  if (end <= start) throw new Error('The end time must be after the start time.');
 
   const zoned = ensureZone(vcal, tz);
   setDateTime(component, 'dtstart', start, tz, zoned);
@@ -411,11 +411,11 @@ function stamp(component: Component): void {
 
 /** Builds a new calendar object. Returns the UID and the iCalendar text. */
 export function buildEvent(input: EventInput, tz: string): { uid: string; ics: string } {
-  if (!input.titel?.trim()) throw new Error('Geef een titel op.');
-  if (!input.start) throw new Error('Geef een start op.');
+  if (!input.title?.trim()) throw new Error('Provide a title.');
+  if (!input.start) throw new Error('Provide a start.');
   const uid = randomUUID().toUpperCase();
   const vcal = new ICAL.Component(['vcalendar', [], []]);
-  vcal.updatePropertyWithValue('prodid', '-//mbgroen//icloud-mcp//NL');
+  vcal.updatePropertyWithValue('prodid', '-//mbgroen//icloud-mcp//EN');
   vcal.updatePropertyWithValue('version', '2.0');
   vcal.updatePropertyWithValue('calscale', 'GREGORIAN');
   const vevent = new ICAL.Component('vevent');
@@ -424,20 +424,20 @@ export function buildEvent(input: EventInput, tz: string): { uid: string; ics: s
   vevent.addPropertyWithValue('created', ICAL.Time.fromJSDate(new Date(), true));
   stamp(vevent);
   vevent.addPropertyWithValue('sequence', 0);
-  setText(vevent, 'summary', input.titel);
+  setText(vevent, 'summary', input.title);
   applyTimes(vevent, vcal, input, tz);
-  setText(vevent, 'location', input.locatie);
-  setText(vevent, 'description', input.beschrijving);
+  setText(vevent, 'location', input.location);
+  setText(vevent, 'description', input.description);
   setText(vevent, 'url', input.url);
-  if (input.herhaling) vevent.addPropertyWithValue('rrule', ICAL.Recur.fromString(validateRrule(input.herhaling)));
-  setAlarms(vevent, input.herinneringen_minuten, input.titel);
+  if (input.recurrence) vevent.addPropertyWithValue('rrule', ICAL.Recur.fromString(validateRrule(input.recurrence)));
+  setAlarms(vevent, input.alarm_minutes, input.title);
   return { uid, ics: vcal.toString() };
 }
 
 function masterOf(vcal: Component): Component {
   const vevents = vcal.getAllSubcomponents('vevent');
   const master = vevents.find((v) => !v.hasProperty('recurrence-id')) ?? vevents[0];
-  if (!master) throw new Error('Dit agenda-item bevat geen afspraak.');
+  if (!master) throw new Error('This calendar object contains no event.');
   return master;
 }
 
@@ -446,7 +446,7 @@ export function updateEvent(data: string, changes: EventInput, tz: string): stri
   const vcal = parseCalendar(data);
   const master = masterOf(vcal);
   const event = new ICAL.Event(master);
-  if (changes.start !== undefined || changes.eind !== undefined || changes.hele_dag !== undefined) {
+  if (changes.start !== undefined || changes.end !== undefined || changes.all_day !== undefined) {
     const start = event.startDate;
     const end = endOf(event);
     const previous = {
@@ -461,17 +461,17 @@ export function updateEvent(data: string, changes: EventInput, tz: string): stri
     };
     applyTimes(master, vcal, changes, tz, previous);
   }
-  setText(master, 'summary', changes.titel);
-  setText(master, 'location', changes.locatie);
-  setText(master, 'description', changes.beschrijving);
+  setText(master, 'summary', changes.title);
+  setText(master, 'location', changes.location);
+  setText(master, 'description', changes.description);
   setText(master, 'url', changes.url);
-  if (changes.herhaling !== undefined) {
+  if (changes.recurrence !== undefined) {
     master.removeAllProperties('rrule');
-    if (changes.herhaling.trim() !== '') {
-      master.addPropertyWithValue('rrule', ICAL.Recur.fromString(validateRrule(changes.herhaling)));
+    if (changes.recurrence.trim() !== '') {
+      master.addPropertyWithValue('rrule', ICAL.Recur.fromString(validateRrule(changes.recurrence)));
     }
   }
-  setAlarms(master, changes.herinneringen_minuten, changes.titel ?? textValue(master, 'summary') ?? '');
+  setAlarms(master, changes.alarm_minutes, changes.title ?? textValue(master, 'summary') ?? '');
   const sequence = Number(master.getFirstPropertyValue('sequence') ?? 0);
   master.updatePropertyWithValue('sequence', Number.isFinite(sequence) ? sequence + 1 : 1);
   stamp(master);
@@ -480,15 +480,15 @@ export function updateEvent(data: string, changes: EventInput, tz: string): stri
 
 /**
  * Removes one occurrence of a recurring event by adding an EXDATE.
- * `occurrence` is the `herhaling_id` from the search results.
+ * `occurrence` is the `occurrence_id` from the search results.
  */
 export function excludeOccurrence(data: string, occurrence: string, tz: string): string {
   const vcal = parseCalendar(data);
   const master = masterOf(vcal);
-  if (!master.hasProperty('rrule')) throw new Error('Deze afspraak is niet terugkerend.');
+  if (!master.hasProperty('rrule')) throw new Error('This event does not repeat.');
   const dtstart = master.getFirstProperty('dtstart');
   const start = dtstart?.getFirstValue() as Time | undefined;
-  if (!dtstart || !start) throw new Error('De afspraak heeft geen begintijd.');
+  if (!dtstart || !start) throw new Error('The event has no start time.');
 
   const exdate = new ICAL.Property('exdate');
   let matches: (t: Time) => boolean;

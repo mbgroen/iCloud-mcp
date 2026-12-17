@@ -1,7 +1,7 @@
 {
   "name": "icloud-mcp",
   "version": "0.1.0",
-  "description": "MCP-server voor iCloud Mail, Agenda en Contacten (IMAP/SMTP, CalDAV, CardDAV)",
+  "description": "MCP server for iCloud Mail, Calendar and Contacts (IMAP/SMTP, CalDAV, CardDAV)",
   "license": "MIT",
   "private": true,
   "type": "module",

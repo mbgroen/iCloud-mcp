@@ -1,4 +1,4 @@
-// Packs the bundled server plus the manifest into dist/icloud-mcp-<versie>.mcpb,
+// Packs the bundled server plus the manifest into dist/icloud-mcp-<version>.mcpb,
 // which installs in Claude Desktop with a double click.
 
 import { execFileSync } from 'node:child_process';
@@ -11,10 +11,10 @@ const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 const OUTPUT = `dist/icloud-mcp-${pkg.version}.mcpb`;
 
 if (manifest.version !== pkg.version) {
-  throw new Error(`Versie in manifest.json (${manifest.version}) wijkt af van package.json (${pkg.version}).`);
+  throw new Error(`Version in manifest.json (${manifest.version}) differs from package.json (${pkg.version}).`);
 }
 if (!existsSync('dist/index.js')) {
-  throw new Error('dist/index.js ontbreekt. Draai eerst "npm run build".');
+  throw new Error('dist/index.js is missing. Run "npm run build" first.');
 }
 
 await rm(BUILD_DIR, { recursive: true, force: true });

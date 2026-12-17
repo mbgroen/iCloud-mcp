@@ -14,19 +14,19 @@ import type { Context } from '../context.js';
 export type ToolShape = z.ZodRawShape;
 
 export interface ToolDefinition<S extends ToolShape = ToolShape> {
-  /** Tool name as exposed over MCP. Dutch, snake_case. */
+  /** Tool name as exposed over MCP. English, snake_case. */
   name: string;
   title: string;
   /** Description the model reads: what it does and when to use it. */
   description: string;
-  /** `algemeen` tools are always available. */
-  service: Service | 'algemeen';
+  /** `general` tools are always available. */
+  service: Service | 'general';
   access: AccessLevel;
-  /** The tool sends mail. Needs "Mail verzenden" on top of `access`. */
+  /** The tool sends mail. Needs "Send mail" on top of `access`. */
   sends?: boolean;
   /**
-   * The tool can also save a draft instead of sending (`als_concept`). It is
-   * then visible with "Mail verzenden" or with writing allowed; `requirement`
+   * The tool can also save a draft instead of sending (`as_draft`). It is
+   * then visible with "Send mail" or with writing allowed; `requirement`
    * decides per call.
    */
   draftAlternative?: boolean;
@@ -36,7 +36,7 @@ export interface ToolDefinition<S extends ToolShape = ToolShape> {
   inputSchema: S;
   /**
    * Optional per-call extra requirement, e.g. a reply that is saved as a draft
-   * instead of sent needs `schrijven` instead of "Mail verzenden".
+   * instead of sent needs `write` instead of "Send mail".
    */
   requirement?: (args: z.infer<z.ZodObject<S>>) => { access: AccessLevel; sends: boolean } | undefined;
   /** Short summary for the confirmation question before an effect. */

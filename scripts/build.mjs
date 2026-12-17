@@ -7,7 +7,7 @@ import { chmod, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const banner = `#!/usr/bin/env node
-// icloud-mcp - gegenereerd bestand, bewerk src/ en draai 'npm run build'.
+// icloud-mcp - generated file, edit src/ and run 'npm run build'.
 import { createRequire as __createRequire } from 'node:module';
 import { fileURLToPath as __fileURLToPath } from 'node:url';
 import { dirname as __dirnameOf } from 'node:path';
@@ -53,6 +53,6 @@ for (const name of [...packages].sort()) {
 }
 await writeFile(
   'dist/THIRD_PARTY_NOTICES.md',
-  `# Licenties van gebundelde software\n\nDe server in deze extensie bevat de volgende pakketten.\n\n${sections.join('\n\n')}\n`,
+  `# Third-party notices\n\nThe server in this extension bundles the following packages.\n\n${sections.join('\n\n')}\n`,
 );
-console.log(`dist/THIRD_PARTY_NOTICES.md: ${packages.size} pakketten`);
+console.log(`dist/THIRD_PARTY_NOTICES.md: ${packages.size} packages`);

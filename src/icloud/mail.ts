@@ -46,60 +46,60 @@ const SPECIAL_NAMES: Record<SpecialFolder, string[]> = {
 };
 
 export interface FolderInfo {
-  map: string;
-  naam: string;
-  speciaal?: SpecialFolder | 'inbox';
-  berichten?: number;
-  ongelezen?: number;
+  folder: string;
+  name: string;
+  special?: SpecialFolder | 'inbox';
+  messages?: number;
+  unseen?: number;
 }
 
 export interface MessageSummary {
   uid: number;
-  map: string;
-  datum?: string;
-  van?: string;
-  aan?: string;
-  onderwerp?: string;
-  gelezen: boolean;
-  gemarkeerd: boolean;
-  beantwoord: boolean;
-  bijlagen: boolean;
-  grootte?: number;
+  folder: string;
+  date?: string;
+  from?: string;
+  to?: string;
+  subject?: string;
+  seen: boolean;
+  flagged: boolean;
+  answered: boolean;
+  attachments: boolean;
+  size?: number;
 }
 
 export interface AttachmentInfo {
   index: number;
-  naam: string;
+  name: string;
   type: string;
-  grootte: number;
+  size: number;
 }
 
 export interface MessageDetail {
   uid: number;
-  map: string;
-  datum?: string;
-  van?: string;
-  aan?: string;
+  folder: string;
+  date?: string;
+  from?: string;
+  to?: string;
   cc?: string;
-  antwoord_aan?: string;
-  onderwerp?: string;
+  reply_to?: string;
+  subject?: string;
   message_id?: string;
-  tekst: string;
-  tekst_afgekapt: boolean;
-  bijlagen: AttachmentInfo[];
-  gelezen: boolean;
-  gemarkeerd: boolean;
+  text: string;
+  text_truncated: boolean;
+  attachments: AttachmentInfo[];
+  seen: boolean;
+  flagged: boolean;
 }
 
 export interface SearchCriteria {
-  van?: string;
-  aan?: string;
-  onderwerp?: string;
-  tekst?: string;
-  sinds?: Date;
-  voor?: Date;
-  ongelezen?: boolean;
-  gemarkeerd?: boolean;
+  from?: string;
+  to?: string;
+  subject?: string;
+  text?: string;
+  since?: Date;
+  before?: Date;
+  unseen?: boolean;
+  flagged?: boolean;
 }
 
 export interface OutgoingAttachment {
@@ -146,7 +146,7 @@ function attachmentsOf(parsed: ParsedMail) {
   return parsed.attachments.filter((a) => !(a.related && a.contentDisposition === 'inline'));
 }
 
-export function safeFilename(name: string | undefined, fallback = 'bijlage'): string {
+export function safeFilename(name: string | undefined, fallback = 'attachment'): string {
   const base = (name ?? '').split(/[\\/]/).pop() ?? '';
   const cleaned = [...base]
     .map((char) => (char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f || ':*?"<>|'.includes(char) ? '_' : char))
@@ -197,8 +197,8 @@ export class MailStore {
         const auth = (error as { authenticationFailed?: boolean }).authenticationFailed || /auth/i.test(message);
         throw new MailError(
           auth
-            ? 'Inloggen bij iCloud Mail mislukt: mailadres of app-specifiek wachtwoord klopt niet.'
-            : `Verbinden met iCloud Mail mislukt: ${message}`,
+            ? 'Signing in to iCloud Mail failed: the mail address or app-specific password is wrong.'
+            : `Connecting to iCloud Mail failed: ${message}`,
         );
       })
       .finally(() => {
@@ -226,7 +226,7 @@ export class MailStore {
       try {
         lock = await client.getMailboxLock(folder);
       } catch {
-        throw new MailError(`Map "${folder}" bestaat niet. Gebruik mail_mappen voor de juiste naam.`);
+        throw new MailError(`Folder "${folder}" does not exist. Use mail_list_folders for the exact name.`);
       }
       try {
         return await fn(client);
@@ -257,10 +257,10 @@ export class MailStore {
       const byName = folders.find((f) => f.path.toLowerCase() === name.toLowerCase());
       if (byName) return byName.path;
     }
-    throw new MailError(`Kon de map voor ${kind} niet vinden.`);
+    throw new MailError(`Could not find the ${kind} folder.`);
   }
 
-  private async specialOf(path: string): Promise<FolderInfo['speciaal']> {
+  private async specialOf(path: string): Promise<FolderInfo['special']> {
     if (path.toUpperCase() === 'INBOX') return 'inbox';
     for (const kind of Object.keys(SPECIAL_USE) as SpecialFolder[]) {
       try {
@@ -279,11 +279,11 @@ export class MailStore {
     const result: FolderInfo[] = [];
     for (const folder of folders) {
       if (folder.flags?.has('\\Noselect')) continue;
-      const info: FolderInfo = { map: folder.path, naam: folder.name };
+      const info: FolderInfo = { folder: folder.path, name: folder.name };
       const special = await this.specialOf(folder.path);
-      if (special) info.speciaal = special;
-      if (folder.status?.messages !== undefined) info.berichten = folder.status.messages;
-      if (folder.status?.unseen !== undefined) info.ongelezen = folder.status.unseen;
+      if (special) info.special = special;
+      if (folder.status?.messages !== undefined) info.messages = folder.status.messages;
+      if (folder.status?.unseen !== undefined) info.unseen = folder.status.unseen;
       result.push(info);
     }
     return result;
@@ -292,14 +292,14 @@ export class MailStore {
   async search(folder: string, criteria: SearchCriteria, limit: number, offset: number) {
     return this.inFolder(folder, async (client) => {
       const query: Record<string, unknown> = {};
-      if (criteria.van) query.from = criteria.van;
-      if (criteria.aan) query.to = criteria.aan;
-      if (criteria.onderwerp) query.subject = criteria.onderwerp;
-      if (criteria.tekst) query.text = criteria.tekst;
-      if (criteria.sinds) query.since = criteria.sinds;
-      if (criteria.voor) query.before = criteria.voor;
-      if (criteria.ongelezen !== undefined) query.seen = !criteria.ongelezen;
-      if (criteria.gemarkeerd !== undefined) query.flagged = criteria.gemarkeerd;
+      if (criteria.from) query.from = criteria.from;
+      if (criteria.to) query.to = criteria.to;
+      if (criteria.subject) query.subject = criteria.subject;
+      if (criteria.text) query.text = criteria.text;
+      if (criteria.since) query.since = criteria.since;
+      if (criteria.before) query.before = criteria.before;
+      if (criteria.unseen !== undefined) query.seen = !criteria.unseen;
+      if (criteria.flagged !== undefined) query.flagged = criteria.flagged;
       if (Object.keys(query).length === 0) query.all = true;
       const found = await client.search(query, { uid: true });
       const uids = (found || []).sort((a, b) => b - a);
@@ -317,7 +317,7 @@ export class MailStore {
           if (message) messages.push(this.summary(folder, message));
         }
       }
-      return { totaal: uids.length, berichten: messages };
+      return { total: uids.length, messages };
     });
   }
 
@@ -326,19 +326,19 @@ export class MailStore {
     const date = message.envelope?.date ?? message.internalDate;
     const summary: MessageSummary = {
       uid: message.uid,
-      map: folder,
-      gelezen: flags.has('\\Seen'),
-      gemarkeerd: flags.has('\\Flagged'),
-      beantwoord: flags.has('\\Answered'),
-      bijlagen: hasAttachment(message.bodyStructure),
+      folder: folder,
+      seen: flags.has('\\Seen'),
+      flagged: flags.has('\\Flagged'),
+      answered: flags.has('\\Answered'),
+      attachments: hasAttachment(message.bodyStructure),
     };
-    if (date) summary.datum = new Date(date).toISOString();
+    if (date) summary.date = new Date(date).toISOString();
     const from = envelopeAddresses(message.envelope?.from);
-    if (from) summary.van = from;
+    if (from) summary.from = from;
     const to = envelopeAddresses(message.envelope?.to);
-    if (to) summary.aan = to;
-    if (message.envelope?.subject) summary.onderwerp = message.envelope.subject;
-    if (message.size !== undefined) summary.grootte = message.size;
+    if (to) summary.to = to;
+    if (message.envelope?.subject) summary.subject = message.envelope.subject;
+    if (message.size !== undefined) summary.size = message.size;
     return summary;
   }
 
@@ -346,7 +346,7 @@ export class MailStore {
   async fetchParsed(folder: string, uid: number): Promise<{ parsed: ParsedMail; flags: Set<string> }> {
     return this.inFolder(folder, async (client) => {
       const message = await client.fetchOne(String(uid), { source: true, flags: true, uid: true }, { uid: true });
-      if (!message || !message.source) throw new MailError(`Bericht ${uid} niet gevonden in "${folder}".`);
+      if (!message || !message.source) throw new MailError(`Message ${uid} not found in "${folder}".`);
       return { parsed: await simpleParser(message.source), flags: message.flags ?? new Set<string>() };
     });
   }
@@ -356,28 +356,28 @@ export class MailStore {
     const text = (parsed.text ?? '').trim();
     const detail: MessageDetail = {
       uid,
-      map: folder,
-      tekst: text.slice(0, maxChars),
-      tekst_afgekapt: text.length > maxChars,
-      bijlagen: attachmentsOf(parsed).map((a, index) => ({
+      folder: folder,
+      text: text.slice(0, maxChars),
+      text_truncated: text.length > maxChars,
+      attachments: attachmentsOf(parsed).map((a, index) => ({
         index,
-        naam: safeFilename(a.filename, `bijlage-${index + 1}`),
+        name: safeFilename(a.filename, `attachment-${index + 1}`),
         type: a.contentType,
-        grootte: a.size,
+        size: a.size,
       })),
-      gelezen: flags.has('\\Seen'),
-      gemarkeerd: flags.has('\\Flagged'),
+      seen: flags.has('\\Seen'),
+      flagged: flags.has('\\Flagged'),
     };
-    if (parsed.date) detail.datum = parsed.date.toISOString();
+    if (parsed.date) detail.date = parsed.date.toISOString();
     const from = addresses(parsed.from);
-    if (from) detail.van = from;
+    if (from) detail.from = from;
     const to = addresses(parsed.to);
-    if (to) detail.aan = to;
+    if (to) detail.to = to;
     const cc = addresses(parsed.cc);
     if (cc) detail.cc = cc;
     const replyTo = addresses(parsed.replyTo);
-    if (replyTo) detail.antwoord_aan = replyTo;
-    if (parsed.subject) detail.onderwerp = parsed.subject;
+    if (replyTo) detail.reply_to = replyTo;
+    if (parsed.subject) detail.subject = parsed.subject;
     if (parsed.messageId) detail.message_id = parsed.messageId;
     return detail;
   }
@@ -385,16 +385,16 @@ export class MailStore {
   async getAttachment(folder: string, uid: number, index: number): Promise<OutgoingAttachment & { size: number }> {
     const { parsed } = await this.fetchParsed(folder, uid);
     const attachment = attachmentsOf(parsed)[index];
-    if (!attachment) throw new MailError(`Bericht ${uid} heeft geen bijlage met index ${index}.`);
+    if (!attachment) throw new MailError(`Message ${uid} has no attachment with index ${index}.`);
     return {
-      filename: safeFilename(attachment.filename, `bijlage-${index + 1}`),
+      filename: safeFilename(attachment.filename, `attachment-${index + 1}`),
       content: attachment.content,
       contentType: attachment.contentType,
       size: attachment.size,
     };
   }
 
-  async setFlags(folder: string, uids: number[], changes: { gelezen?: boolean; gemarkeerd?: boolean }) {
+  async setFlags(folder: string, uids: number[], changes: { seen?: boolean; flagged?: boolean }) {
     return this.inFolder(folder, async (client) => {
       const range = uids.join(',');
       const apply = async (flag: string, on: boolean | undefined) => {
@@ -402,9 +402,9 @@ export class MailStore {
         if (on) await client.messageFlagsAdd(range, [flag], { uid: true });
         else await client.messageFlagsRemove(range, [flag], { uid: true });
       };
-      await apply('\\Seen', changes.gelezen);
-      await apply('\\Flagged', changes.gemarkeerd);
-      return { bijgewerkt: uids.length };
+      await apply('\\Seen', changes.seen);
+      await apply('\\Flagged', changes.flagged);
+      return { updated: uids.length };
     });
   }
 
@@ -417,43 +417,43 @@ export class MailStore {
   async move(folder: string, uids: number[], destination: string) {
     const folders = await this.rawFolders();
     if (!folders.some((f) => f.path === destination)) {
-      throw new MailError(`Doelmap "${destination}" bestaat niet. Gebruik mail_mappen voor de juiste naam.`);
+      throw new MailError(`Destination folder "${destination}" does not exist. Use mail_list_folders for the exact name.`);
     }
-    if (destination === folder) throw new MailError('Bron- en doelmap zijn gelijk.');
+    if (destination === folder) throw new MailError('Source and destination folder are the same.');
     return this.inFolder(folder, async (client) => {
       const result = await client.messageMove(uids.join(','), destination, { uid: true });
-      if (!result) throw new MailError('Verplaatsen mislukt.');
+      if (!result) throw new MailError('Moving failed.');
       const map = result.uidMap ? Object.fromEntries(result.uidMap) : undefined;
-      return { verplaatst: uids.length, naar: destination, nieuwe_uids: map };
+      return { moved: uids.length, destination, new_uids: map };
     });
   }
 
   async trash(folder: string, uids: number[]) {
     const trash = await this.specialFolder('trash');
-    if (folder === trash) throw new MailError('Deze berichten staan al in de prullenbak.');
+    if (folder === trash) throw new MailError('These messages are already in the trash.');
     return this.move(folder, uids, trash);
   }
 
   async deletePermanently(folder: string, uids: number[]) {
     return this.inFolder(folder, async (client) => {
       if (!client.capabilities.has('UIDPLUS')) {
-        throw new MailError('De mailserver ondersteunt geen gericht verwijderen (UIDPLUS); er is niets verwijderd.');
+        throw new MailError('The mail server does not support targeted deletion (UIDPLUS); nothing was deleted.');
       }
       const ok = await client.messageDelete(uids.join(','), { uid: true });
-      if (!ok) throw new MailError('Definitief verwijderen mislukt.');
-      return { verwijderd: uids.length };
+      if (!ok) throw new MailError('Permanent deletion failed.');
+      return { deleted: uids.length };
     });
   }
 
   async createFolder(path: string) {
     const result = await this.use((client) => client.mailboxCreate(path));
     this.folders = undefined;
-    return { map: result.path, aangemaakt: result.created };
+    return { folder: result.path, created: result.created };
   }
 
   private async assertNotSpecial(path: string): Promise<void> {
     if ((await this.specialOf(path)) !== undefined) {
-      throw new MailError(`"${path}" is een systeemmap en kan niet worden hernoemd of verwijderd.`);
+      throw new MailError(`"${path}" is a system folder and cannot be renamed or deleted.`);
     }
   }
 
@@ -461,14 +461,14 @@ export class MailStore {
     await this.assertNotSpecial(path);
     const result = await this.use((client) => client.mailboxRename(path, newPath));
     this.folders = undefined;
-    return { oud: result.path, nieuw: result.newPath };
+    return { old_name: result.path, new_name: result.newPath };
   }
 
   async deleteFolder(path: string) {
     await this.assertNotSpecial(path);
     await this.use((client) => client.mailboxDelete(path));
     this.folders = undefined;
-    return { verwijderd: path };
+    return { deleted: path };
   }
 
   /** Composes a raw RFC 5322 message. */
@@ -494,7 +494,7 @@ export class MailStore {
     const raw = await mime.build();
     if (raw.length > MAX_MESSAGE_BYTES) {
       throw new MailError(
-        `Het bericht is ${(raw.length / 1024 / 1024).toFixed(1)} MB; iCloud accepteert maximaal 20 MB. Gebruik minder of kleinere bijlagen.`,
+        `The message is ${(raw.length / 1024 / 1024).toFixed(1)} MB; iCloud accepts at most 20 MB. Use fewer or smaller attachments.`,
       );
     }
     const messageId = mime.messageId();
@@ -505,8 +505,8 @@ export class MailStore {
     const { raw, messageId } = await this.compose(message, from, true);
     const drafts = await this.specialFolder('drafts');
     const result = await this.use((client) => client.append(drafts, raw, ['\\Draft', '\\Seen']));
-    if (!result) throw new MailError('Concept opslaan mislukt.');
-    return { map: drafts, uid: result.uid, message_id: messageId };
+    if (!result) throw new MailError('Saving the draft failed.');
+    return { folder: drafts, uid: result.uid, message_id: messageId };
   }
 
   /**
@@ -530,25 +530,25 @@ export class MailStore {
     try {
       const info = await transport.sendMail({ envelope: { from, to: recipients }, raw });
       const rejected = (info.rejected ?? []).map(String);
-      let sentCopy = 'onbekend';
+      let sentCopy = 'unknown';
       try {
         sentCopy = await this.ensureSentCopy(raw, messageId);
       } catch {
-        sentCopy = 'niet gelukt';
+        sentCopy = 'failed';
       }
       return {
-        verzonden: true,
+        sent: true,
         message_id: messageId,
-        ontvangers: recipients.length - rejected.length,
-        geweigerd: rejected,
-        kopie_in_verzonden: sentCopy,
+        recipients: recipients.length - rejected.length,
+        rejected: rejected,
+        sent_copy: sentCopy,
       };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       if (/auth/i.test(text)) {
-        throw new MailError('Verzenden mislukt: iCloud weigert de inlog. Controleer mailadres en app-specifiek wachtwoord.');
+        throw new MailError('Sending failed: iCloud rejected the sign-in. Check the mail address and app-specific password.');
       }
-      throw new MailError(`Verzenden mislukt: ${text}`);
+      throw new MailError(`Sending failed: ${text}`);
     } finally {
       transport.close();
     }
@@ -564,7 +564,7 @@ export class MailStore {
       if (found && found.length > 0) return 'door iCloud';
     }
     await this.use((client) => client.append(sent, raw, ['\\Seen']));
-    return 'toegevoegd';
+    return 'added by the server';
   }
 
   async ping(): Promise<number> {
